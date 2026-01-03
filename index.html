@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>NFL Franchise GM+ (Roster & Cap)</title>
+  </head>
+  <body>
+    <div id="nfl-franchise-gm-2-container"></div>
+    <script>
+    (function () {
+      const root = document.getElementById("nfl-franchise-gm-2-container");
+      root.innerHTML = `
+        <style>
+          #nfl2-game {
+            font-family: Arial, sans-serif;
+            max-width: 760px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 10px;
+            background: #f4f6fb;
+            font-size: 13px;
+          }
+          #nfl2-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+          }
+          #nfl2-header h2 {
+            margin: 0;
+            font-size: 18px;
+          }
+          #nfl2-top-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 8px;
+          }
+          #nfl2-info, #nfl2-cap-box {
+            background: #ffffff;
+            border-radius: 6px;
+            padding: 6px;
+            border: 1px solid #e0e0e0;
+            flex: 1;
+          }
+          #nfl2-cap-box div {
+            margin-bottom: 2px;
+          }
+          #nfl2-main {
+            display: grid;
+            grid-template-columns: 2.1fr 1.4fr;
+            gap: 10px;
+          }
+          #nfl2-roster, #nfl2-actions {
+            background: #ffffff;
+            border-radius: 6px;
+            padding: 6px;
+            border: 1px solid #e0e0e0;
+          }
+          #nfl2-roster table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+          #nfl2-roster th, #nfl2-roster td {
+            border: 1px solid #ddd;
+            padding: 3px 4px;
+            text-align: left;
+            font-size: 12px;
+          }
+          #nfl2-roster th {
+            background: #eef2ff;
+          }
+          #nfl2-actions h3 {
+            margin-top: 0;
+            font-size: 14px;
+          }
+          #nfl2-actions section {
+            margin-bottom: 8px;
+            border-top: 1px solid #eee;
+            padding-top: 4px;
+          }
+          #nfl2-actions label {
+            display: block;
+            margin-bottom: 2px;
+          }
+          #nfl2-actions select, #nfl2-actions button {
+            font-size: 12px;
+            padding: 3px 6px;
+            margin-bottom: 4px;
+          }
+          #nfl2-log {
+            margin-top: 8px;
+            background: #ffffff;
+            border-radius: 6px;
+            padding: 6px;
+            border: 1px solid #e0e0e0;
+            max-height: 160px;
+            overflow-y: auto;
+            white-space: pre-line;
+          }
+          #nfl2-summary {
+            margin-top: 4px;
+            font-size: 12px;
+          }
+          .nfl2-small {
+            font-size: 11px;
+            color: #555;
+          }
+        </style>
+
+        <div id="nfl2-game">
+          <div id="nfl2-header">
+            <h2>NFL Franchise GM+ (Cap & Roster)</h2>
+            <div><strong>Your Team</strong></div>
+          </div>
+
+          <div id="nfl2-top-row">
+            <div id="nfl2-info">
+              <div>Season: <span id="nfl2-season">1</span></div>
+              <div>Game: <span id="nfl2-game-num">0</span> / <span id="nfl2-games-total">17</span></div>
+              <div>Record: <span id="nfl2-record">0-0</span></div>
+              <div>Fan Hype: <span id="nfl2-hype">60</span>/100</div>
+            </div>
+            <div id="nfl2-cap-box">
+              <div>Salary Cap: $<span id="nfl2-cap-total">220</span>M</div>
+              <div>Used Cap: $<span id="nfl2-cap-used">0</span>M</div>
+              <div>Cap Space: $<span id="nfl2-cap-space">0</span>M</div>
+              <div class="nfl2-small">Each player's cap hit is their listed salary. You cannot exceed the cap when signing/trading/drafting.</div>
+            </div>
+          </div>
+
+          <div id="nfl2-main">
+            <div id="nfl2-roster">
+              <strong>Roster</strong> (8 players)
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Pos</th>
+                    <th>Name</th>
+                    <th>Ovr</th>
+                    <th>Salary ($M)</th>
+                  </tr>
+                </thead>
+                <tbody id="nfl2-roster-body"></tbody>
+              </table>
+            </div>
+
+            <div id="nfl2-actions">
+              <h3>Front Office</h3>
+
+              <section>
+                <div><strong>Simulate</strong></div>
+                <button id="nfl2-sim-week">Sim Week</button>
+                <button id="nfl2-sim-season">Sim Season</button>
+                <button id="nfl2-new-season">New Season</button>
+                <div class="nfl2-small">Team strength = roster ratings + hype. Regular season is 17 games.</div>
+              </section>
+
+              <section>
+                <div><strong>Sign Free Agent</strong></div>
+                <label for="nfl2-fa-select">Available FAs</label>
+                <select id="nfl2-fa-select"></select>
+                <button id="nfl2-fa-sign">Sign FA</button>
+                <div class="nfl2-small">Must have cap room. FA is added, replacing your lowest-rated player at that position if roster is full.</div>
+              </section>
+
+              <section>
+                <div><strong>Trade Player</strong></div>
+                <label for="nfl2-trade-select">Your Player</label>
+                <select id="nfl2-trade-select"></select>
+                <button id="nfl2-trade-exec">Trade</button>
+                <div class="nfl2-small">Trades swap with a random other-team player of same position if both sides stay under cap.</div>
+              </section>
+
+              <section>
+                <div><strong>Draft Rookie</strong></div>
+                <button id="nfl2-draft-btn">Draft Rookie</button>
+                <div class="nfl2-small">Adds a cheap rookie (rating 68–82, salary $3–$6M) if cap space allows.</div>
+              </section>
+            </div>
+          </div>
+
+          <div id="nfl2-log"></div>
+          <div id="nfl2-summary"></div>
+        </div>
+      `;
+
+      const CAP_TOTAL = 220;
+
+      const positions = ["QB", "RB", "WR", "WR", "TE", "LT", "EDGE", "CB"];
+
+      function createPlayer(pos, name, rating, salary) {
+        return { pos, name, rating, salary };
+      }
+
+      const starterNames = [
+        ["QB", "Franchise QB"],
+        ["RB", "Feature Back"],
+        ["WR", "WR1"],
+        ["WR", "WR2"],
+        ["TE", "Reliable TE"],
+        ["LT", "Blindside Tackle"],
+        ["EDGE", "Elite Edge"],
+        ["CB", "Shutdown Corner"]
+      ];
+
+      let roster = starterNames.map(([pos, label]) => {
+        const baseRating =
+          pos === "QB" ? 88 :
+          pos === "EDGE" || pos === "CB" ? 85 :
+          82;
+        const rating = baseRating + Math.floor(Math.random() * 5) - 2;
+        const salary =
+          rating > 90 ? 30 :
+          rating >= 87 ? 22 :
+          rating >= 83 ? 16 :
+          10;
+        return createPlayer(pos, label, rating, salary);
+      });
+
+      let freeAgents = [
+        createPlayer("QB", "Journeyman QB", 78, 10),
+        createPlayer("RB", "Speed RB", 80, 8),
+        createPlayer("WR", "Deep Threat WR", 82, 12),
+        createPlayer("WR", "Slot WR", 79, 9),
+        createPlayer("TE", "Blocking TE", 77, 6),
+        createPlayer("EDGE", "Pass Rush Spec.", 84, 14),
+        createPlayer("CB", "Nickel CB", 81, 11),
+        createPlayer("LT", "Veteran LT", 83, 15)
+      ];
+
+      let otherTeamPool = [
+        createPlayer("QB", "Strong-Arm QB", 86, 20),
+        createPlayer("RB", "Power RB", 82, 8),
+        createPlayer("WR", "Possession WR", 84, 13),
+        createPlayer("TE", "Receiving TE", 83, 11),
+        createPlayer("LT", "Young LT", 85, 18),
+        createPlayer("EDGE", "Run Stopper EDGE", 82, 10),
+        createPlayer("CB", "Ballhawk CB", 85, 15)
+      ];
+
+      let season = 1;
+      let gameNum = 0;
+      const gamesPerSeason = 17;
+      let wins = 0;
+      let losses = 0;
+      let fanHype = 60;
+
+      const seasonEl = root.querySelector("#nfl2-season");
+      const gameNumEl = root.querySelector("#nfl2-game-num");
+      const gamesTotalEl = root.querySelector("#nfl2-games-total");
+      const recordEl = root.querySelector("#nfl2-record");
+      const hypeEl = root.querySelector("#nfl2-hype");
+      const capTotalEl = root.querySelector("#nfl2-cap-total");
+      const capUsedEl = root.querySelector("#nfl2-cap-used");
+      const capSpaceEl = root.querySelector("#nfl2-cap-space");
+      const rosterBody = root.querySelector("#nfl2-roster-body");
+      const logEl = root.querySelector("#nfl2-log");
+      const summaryEl = root.querySelector("#nfl2-summary");
+      const simWeekBtn = root.querySelector("#nfl2-sim-week");
+      const simSeasonBtn = root.querySelector("#nfl2-sim-season");
+      const newSeasonBtn = root.querySelector("#nfl2-new-season");
+      const faSelect = root.querySelector("#nfl2-fa-select");
+      const faSignBtn = root.querySelector("#nfl2-fa-sign");
+      const tradeSelect = root.querySelector("#nfl2-trade-select");
+      const tradeExecBtn = root.querySelector("#nfl2-trade-exec");
+      const draftBtn = root.querySelector("#nfl2-draft-btn");
+
+      gamesTotalEl.textContent = gamesPerSeason;
+      capTotalEl.textContent = CAP_TOTAL;
+
+      function appendLog(text) {
+        logEl.textContent += text + "\n";
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function calcCapUsed() {
+        return roster.reduce((sum, p) => sum + p.salary, 0);
+      }
+
+      function renderCap() {
+        const used = calcCapUsed();
+        const space = CAP_TOTAL - used;
+        capUsedEl.textContent = used.toFixed(1);
+        capSpaceEl.textContent = space.toFixed(1);
+      }
+
+      function renderRoster() {
+        rosterBody.innerHTML = "";
+        roster.forEach((p, idx) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${idx + 1}</td>
+            <td>${p.pos}</td>
+            <td>${p.name}</td>
+            <td>${p.rating}</td>
+            <td>${p.salary.toFixed(1)}</td>
+          `;
+          rosterBody.appendChild(tr);
+        });
+      }
+
+      function renderFAList() {
+        faSelect.innerHTML = "";
+        freeAgents.forEach((p, idx) => {
+          const opt = document.createElement("option");
+          opt.value = idx;
+          opt.textContent = `${p.pos} - ${p.name} (${p.rating}) $${p.salary.toFixed(1)}M`;
+          faSelect.appendChild(opt);
+        });
+      }
+
+      function renderTradeList() {
+        tradeSelect.innerHTML = "";
+        roster.forEach((p, idx) => {
+          const opt = document.createElement("option");
+          opt.value = idx;
+          opt.textContent = `${p.pos} - ${p.name} (${p.rating}) $${p.salary.toFixed(1)}M`;
+          tradeSelect.appendChild(opt);
+        });
+      }
+
+      function renderHeader() {
+        seasonEl.textContent = season;
+        gameNumEl.textContent = gameNum;
+        recordEl.textContent = `${wins}-${losses}`;
+        hypeEl.textContent = fanHype.toFixed(0);
+      }
+
+      function overallTeamRating() {
+        const avg = roster.reduce((sum, p) => sum + p.rating, 0) / roster.length;
+        const hypeBonus = (fanHype - 50) * 0.3;
+        return avg + hypeBonus;
+      }
+
+      function simulateOneGame() {
+        if (gameNum >= gamesPerSeason) {
+          appendLog("Season complete. Start a new season to continue.");
+          return;
+        }
+
+        const teamRating = overallTeamRating();
+        const oppRating = 80 + (Math.random() * 14 - 7);
+        const variance = Math.random() * 16 - 8;
+        const diff = teamRating - oppRating + variance;
+        const week = gameNum + 1;
+
+        let text;
+        if (diff > 3) {
+          wins++;
+          fanHype += 1.5;
+          text = `Week ${week}: Win. Your roster depth shines in all four quarters.`;
+        } else if (diff < -3) {
+          losses++;
+          fanHype -= 1.2;
+          text = `Week ${week}: Loss. Injuries and mismatches expose weak spots on your roster.`;
+        } else {
+          if (Math.random() < 0.5) {
+            wins++;
+            fanHype += 2;
+            text = `Week ${week}: Close win. Smart coaching and clutch plays seal it late.`;
+          } else {
+            losses++;
+            fanHype -= 2;
+            text = `Week ${week}: Close loss. A couple of key errors cost you in crunch time.`;
+          }
+        }
+
+        fanHype = Math.max(10, Math.min(100, fanHype));
+        gameNum++;
+        appendLog(text);
+        renderHeader();
+
+        if (gameNum === gamesPerSeason) {
+          endSeasonSummary();
+        }
+      }
+
+      function endSeasonSummary() {
+        let msg = `Season ${season} finished ${wins}-${losses}. `;
+        if (wins >= 12) {
+          msg += "You are a Super Bowl favorite, and the league fears your cap wizardry.";
+          fanHype += 10;
+        } else if (wins >= 10) {
+          msg += "Playoff team with a strong core. Cap decisions now determine your window.";
+          fanHype += 6;
+        } else if (wins >= 7) {
+          msg += "Fringe contender. Smart drafting and value signings could push you over the top.";
+          fanHype += 2;
+        } else if (wins >= 4) {
+          msg += "Re-tool time. Fans want a clearer direction and better roster balance.";
+          fanHype -= 4;
+        } else {
+          msg += "Full rebuild. You control the future through cap space and draft picks.";
+          fanHype -= 8;
+        }
+        fanHype = Math.max(10, Math.min(100, fanHype));
+        summaryEl.textContent = msg;
+        renderHeader();
+      }
+
+      function simulateFullSeason() {
+        while (gameNum < gamesPerSeason) {
+          simulateOneGame();
+        }
+      }
+
+      function resetForNewSeason() {
+        season++;
+        gameNum = 0;
+        wins = 0;
+        losses = 0;
+        summaryEl.textContent = "";
+        logEl.textContent = "";
+        renderHeader();
+      }
+
+      function signFreeAgent() {
+        if (freeAgents.length === 0) {
+          appendLog("No free agents available.");
+          return;
+        }
+        const idx = parseInt(faSelect.value, 10);
+        if (isNaN(idx) || !freeAgents[idx]) {
+          appendLog("Select a free agent first.");
+          return;
+        }
+        const player = freeAgents[idx];
+
+        const used = calcCapUsed();
+        const space = CAP_TOTAL - used;
+        if (player.salary > space) {
+          appendLog(`Cannot sign ${player.name}; not enough cap space.`);
+          return;
+        }
+
+        const samePos = roster.filter(p => p.pos === player.pos);
+        if (samePos.length >= 2) {
+          let worstIndex = -1;
+          let worstRating = Infinity;
+          roster.forEach((p, rIdx) => {
+            if (p.pos === player.pos && p.rating < worstRating) {
+              worstRating = p.rating;
+              worstIndex = rIdx;
+            }
+          });
+          const cut = roster[worstIndex];
+          roster[worstIndex] = player;
+          appendLog(`Signed FA ${player.name} (${player.pos} ${player.rating}) for $${player.salary.toFixed(1)}M. Cut ${cut.name}.`);
+        } else {
+          roster.push(player);
+          appendLog(`Signed FA ${player.name} (${player.pos} ${player.rating}) for $${player.salary.toFixed(1)}M.`);
+        }
+
+        freeAgents.splice(idx, 1);
+        renderRoster();
+        renderFAList();
+        renderTradeList();
+        renderCap();
+      }
+
+      function findRandomOtherTeamPlayer(pos) {
+        const pool = otherTeamPool.filter(p => p.pos === pos);
+        if (pool.length === 0) return null;
+        const idx = Math.floor(Math.random() * pool.length);
+        return { player: pool[idx], index: otherTeamPool.indexOf(pool[idx]) };
+      }
+
+      function tradePlayer() {
+        if (roster.length === 0) {
+          appendLog("No players on your roster to trade.");
+          return;
+        }
+        const idx = parseInt(tradeSelect.value, 10);
+        if (isNaN(idx) || !roster[idx]) {
+          appendLog("Select a player to trade.");
+          return;
+        }
+        const outgoing = roster[idx];
+        const candidate = findRandomOtherTeamPlayer(outgoing.pos);
+        if (!candidate) {
+          appendLog("No suitable trade partners for that position.");
+          return;
+        }
+        const incoming = candidate.player;
+
+        const usedBefore = calcCapUsed();
+        const usedAfter = usedBefore - outgoing.salary + incoming.salary;
+        if (usedAfter > CAP_TOTAL) {
+          appendLog(`Trade blocked: acquiring ${incoming.name} would put you over the cap.`);
+          return;
+        }
+
+        const otherUsedBefore = otherTeamPool.reduce((sum, p) => sum + p.salary, 0);
+        const otherUsedAfter = otherUsedBefore - incoming.salary + outgoing.salary;
+        if (otherUsedAfter > CAP_TOTAL) {
+          appendLog("Trade blocked: other team would exceed their cap.");
+          return;
+        }
+
+        roster[idx] = incoming;
+        otherTeamPool[candidate.index] = outgoing;
+
+        appendLog(`Trade completed: You send ${outgoing.name} (${outgoing.pos} ${outgoing.rating}, $${outgoing.salary.toFixed(1)}M) and receive ${incoming.name} (${incoming.pos} ${incoming.rating}, $${incoming.salary.toFixed(1)}M).`);
+
+        renderRoster();
+        renderTradeList();
+        renderCap();
+      }
+
+      function draftRookie() {
+        const used = calcCapUsed();
+        const space = CAP_TOTAL - used;
+
+        const rating = 68 + Math.floor(Math.random() * 15);
+        const salary = 3 + Math.random() * 3;
+        if (salary > space) {
+          appendLog("You do not have enough cap space to sign your draft pick.");
+          return;
+        }
+
+        const pos = positions[Math.floor(Math.random() * positions.length)];
+        const rookie = createPlayer(pos, `Rookie ${pos}`, rating, salary);
+        roster.push(rookie);
+        appendLog(`Drafted ${rookie.name} (${pos} ${rating}) on a $${salary.toFixed(1)}M rookie deal.`);
+
+        renderRoster();
+        renderTradeList();
+        renderCap();
+      }
+
+      simWeekBtn.addEventListener("click", simulateOneGame);
+      simSeasonBtn.addEventListener("click", simulateFullSeason);
+      newSeasonBtn.addEventListener("click", resetForNewSeason);
+      faSignBtn.addEventListener("click", signFreeAgent);
+      tradeExecBtn.addEventListener("click", tradePlayer);
+      draftBtn.addEventListener("click", draftRookie);
+
+      renderRoster();
+      renderFAList();
+      renderTradeList();
+      renderCap();
+      renderHeader();
+    })();
+    </script>
+  </body>
+</html>
